@@ -1,0 +1,18 @@
+[package]
+name = "rlabels-render"
+description = "Label renderer for rlabels: screen preview and printer raster from one pipeline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rlabels-model = { workspace = true }
+rlabels-barcode = { workspace = true }
+cosmic-text = { workspace = true }
+image = { workspace = true }
+resvg = { workspace = true }
+log = { workspace = true }
+
+[lints]
+workspace = true

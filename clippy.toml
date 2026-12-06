@@ -1,0 +1,19 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# craft draws its own controls; egui's plain checkbox, radio and combo box do not match its theme.
+# Use the wrappers in crates/rlabels/src/gui/widgets.rs (craft components) instead.
+disallowed-methods = [
+    { path = "egui::Ui::checkbox", reason = "use check from crates/rlabels/src/gui/widgets.rs (craft Checkbox)" },
+    { path = "egui::Checkbox::new", reason = "use check from crates/rlabels/src/gui/widgets.rs (craft Checkbox)" },
+    { path = "egui::Checkbox::without_text", reason = "use check from crates/rlabels/src/gui/widgets.rs (craft Checkbox)" },
+    { path = "egui::Ui::radio", reason = "use select or toggle buttons from crates/rlabels/src/gui/widgets.rs" },
+    { path = "egui::Ui::radio_value", reason = "use select or toggle buttons from crates/rlabels/src/gui/widgets.rs" },
+    { path = "egui::RadioButton::new", reason = "use select or toggle buttons from crates/rlabels/src/gui/widgets.rs" },
+]
+disallowed-types = [
+    { path = "egui::ComboBox", reason = "use select from crates/rlabels/src/gui/widgets.rs (craft Select): egui's combo box menu can't grow back while open (egui#5225)" },
+]
+cognitive-complexity-threshold = 30

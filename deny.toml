@@ -1,0 +1,65 @@
+# cargo-deny policy: licences, sources and advisories of every dependency. Run `cargo deny check`.
+# rlabels is GPL-3.0-or-later (it links ptouch-core, GPL-3.0-or-later), so GPL-compatible
+# licences are allowed; everything else must be permissive.
+
+[graph]
+all-features = true
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "GPL-3.0-or-later",
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "IJG",
+    "MPL-2.0",
+]
+
+[licenses.private]
+ignore = true
+
+# egui's default UI fonts (Ubuntu-Light, Hack, emoji-icon-font).
+[[licenses.exceptions]]
+crate = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# Git dependencies are pinned to immutable revisions in Cargo.toml / Cargo.lock.
+allow-git = [
+    # Printer driver (PT-E550W raster protocol).
+    "https://github.com/vowstar/ptouch-rs",
+    # GUI framework and the egui / winit fork revisions it pins.
+    "https://github.com/storytold/craft-libs",
+    "https://github.com/storytold/egui",
+    "https://github.com/storytold/winit",
+]
+# craft-libs reaches further storytold repositories (vectorcraft, winprint.rs), pinned in Cargo.lock.
+allow-org = { github = ["storytold"] }
+
+[advisories]
+yanked = "deny"
+ignore = [
+    # zvariant, zbus_names and zvariant_derive are unmaintained (no vulnerability, no fixed release).
+    # They come with the D-Bus stack behind accesskit_unix -> atspi (Linux accessibility).
+    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; Linux a11y stack via accesskit_unix" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; Linux a11y stack via accesskit_unix" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; Linux a11y stack via accesskit_unix" },
+    # chrono is unmaintained (no vulnerability, no release to move to); craft-libs depends on it too.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no successor yet, also required by craft-libs" },
+]

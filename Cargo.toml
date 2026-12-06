@@ -1,0 +1,77 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/rlabels"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.95"
+
+[workspace.dependencies]
+rlabels-model = { path = "crates/rlabels-model" }
+rlabels-barcode = { path = "crates/rlabels-barcode" }
+rlabels-render = { path = "crates/rlabels-render" }
+rlabels-merge = { path = "crates/rlabels-merge" }
+rlabels-profiles = { path = "crates/rlabels-profiles" }
+rlabels-printer = { path = "crates/rlabels-printer" }
+
+# Upstream git dependencies, pinned by commit (owner decision Q6). Bump deliberately, together with
+# the egui/winit patches below when craft-libs moves its fork.
+ptouch-core = { git = "https://github.com/vowstar/ptouch-rs", rev = "3fbbaa118cbbf289fb3d596480d125ff735d13de" }
+craft = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "c1256ae3afac98b7f53a9466b2dc40608c41607e", default-features = false }
+craft-csv = { git = "https://github.com/storytold/craft-libs", version = "0.1.0", rev = "c1256ae3afac98b7f53a9466b2dc40608c41607e" }
+
+anyhow = "1"
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+clap = { version = "4.6", features = ["derive"] }
+cosmic-text = "0.19"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
+log = "0.4"
+raw-window-handle = "0.6.2"
+resvg = "0.50"
+rxing = { version = "0.9", default-features = false, features = ["encoders", "encoding_rs", "qrcode", "datamatrix", "aztec", "pdf417", "oned"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+cognitive_complexity = "deny"
+too_many_arguments = "deny"
+wildcard_imports = "deny"
+dbg_macro = "warn"
+todo = "warn"
+
+# Dependencies optimised and without debug info, so debug builds stay fast and small.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# craft-libs pins one egui fork revision; `[patch]` only applies at the workspace root, so every
+# app repeats it (craft-libs docs/craft-framework.md 3.7). Keep in step with craft-libs' Cargo.toml.
+[patch.crates-io]
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }

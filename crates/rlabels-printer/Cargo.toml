@@ -1,0 +1,20 @@
+[package]
+name = "rlabels-printer"
+description = "Printer backends and print jobs for rlabels (Brother P-touch via ptouch-core)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rlabels-model = { workspace = true }
+rlabels-render = { workspace = true }
+rlabels-merge = { workspace = true }
+rlabels-profiles = { workspace = true }
+ptouch-core = { workspace = true }
+chrono = { workspace = true }
+log = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

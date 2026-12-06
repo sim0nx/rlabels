@@ -1,0 +1,8 @@
+# udev rule for rlabels: lets the logged-in user print to a Brother P-touch over USB
+# without root. Install to /etc/udev/rules.d/ (install.sh does this), then run:
+#   udevadm control --reload-rules && udevadm trigger
+#
+# Brother USB vendor id: 04f9. Add a line per model to support more printers.
+
+# PT-E550W
+SUBSYSTEM=="usb", ATTR{idVendor}=="04f9", ATTR{idProduct}=="2060", MODE="0660", TAG+="uaccess"

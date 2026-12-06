@@ -1,0 +1,15 @@
+[package]
+name = "rlabels-barcode"
+description = "Barcode and 2D code modules for rlabels, on rxing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rlabels-model = { workspace = true }
+rxing = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true
