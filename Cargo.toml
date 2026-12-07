@@ -32,7 +32,7 @@ clap = { version = "4.6", features = ["derive"] }
 clap_mangen = "0.3"
 cosmic-text = "0.19"
 csv = "1.4"
-dirs = "6"
+dirs = "7"
 encoding_rs = "0.8"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp"] }
 log = "0.4"
