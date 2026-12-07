@@ -8,6 +8,11 @@ A label designer for Brother P-touch printers, written in Rust. It is inspired b
 It works with the Brother P-touch models ptouch-rs supports over USB (`rlabels udev-rules` lists
 them). Linux (Debian 13) comes first; other platforms come later.
 
+![The rlabels designer with an asset tag label and its data table](docs/screenshot.png)
+
+The design in the screenshot is [`docs/demo.rlabel`](docs/demo.rlabel), with its data in
+[`docs/demo.csv`](docs/demo.csv).
+
 > Status: early development (phase 1). Printing on a real printer has not been tested yet (the
 > PT-E550W is next); the print path is tested against a simulated printer.
 
