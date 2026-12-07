@@ -21,7 +21,7 @@ rlabels-editor = { path = "crates/rlabels-editor" }
 
 # The GUI; rfd gives it the desktop's own file dialogs (xdg portal on Linux).
 iced = { version = "0.14", features = ["canvas", "image-without-codecs", "svg"] }
-rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 
 # Upstream git dependency, pinned by commit (owner decision Q6). Bump deliberately.
 ptouch-core = { git = "https://github.com/vowstar/ptouch-rs", rev = "3fbbaa118cbbf289fb3d596480d125ff735d13de" }
