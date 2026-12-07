@@ -100,9 +100,20 @@ pub enum CutMode {
     Chain,
 }
 
-/// The layout preset of a document: media, length, margins, orientation and cutting.
+/// The printer model a label is designed for when nothing says otherwise.
+pub const DEFAULT_PRINTER: &str = "PT-E550W";
+
+fn default_printer() -> String {
+    DEFAULT_PRINTER.to_owned()
+}
+
+/// The layout preset of a document: printer model, media, length, margins, orientation and cutting.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LabelProfile {
+    /// The printer model the label is designed for (ptouch-rs' model name, e.g. `PT-E550W`). The
+    /// media's resolution and printable dots are this model's.
+    #[serde(default = "default_printer")]
+    pub printer: String,
     pub media: MediaSpec,
     pub length: LengthMode,
     pub orientation: Orientation,
@@ -114,13 +125,22 @@ pub struct LabelProfile {
 }
 
 impl LabelProfile {
-    /// A profile for `media` with automatic length, horizontal, 2 mm margins and a cut per label.
+    /// A profile for `media` on the default printer, with automatic length, vertical, 2 mm margins
+    /// and a cut per label.
     pub fn new(media: MediaSpec) -> Self {
         let length = match media.die_cut_length_mm {
             Some(length_mm) => LengthMode::Fixed { length_mm },
             None => LengthMode::Auto { min_mm: 10.0 },
         };
-        LabelProfile { media, length, orientation: Orientation::Vertical, leading_mm: 2.0, trailing_mm: 2.0, cut: CutMode::EachLabel }
+        LabelProfile {
+            printer: default_printer(),
+            media,
+            length,
+            orientation: Orientation::Vertical,
+            leading_mm: 2.0,
+            trailing_mm: 2.0,
+            cut: CutMode::EachLabel,
+        }
     }
 
     /// The design size `(width, height)` in mm for a label `length_mm` long.

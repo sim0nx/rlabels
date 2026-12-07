@@ -35,11 +35,10 @@ impl MergeData {
     /// Parses delimited text. `delimiter: None` sniffs comma, semicolon or tab; `csv_name`
     /// prefers comma (the file is named `.csv`).
     pub fn parse(bytes: &[u8], delimiter: Option<char>, has_header: bool, csv_name: bool) -> Self {
-        let text = craft_csv::decode_text(bytes);
-        let delimiter = delimiter.unwrap_or_else(|| {
-            char::from(if csv_name { craft_csv::sniff_csv_delimiter(&text, '"') } else { craft_csv::sniff_delimiter(&text, '"') })
-        });
-        let mut rows = craft_csv::records(&text, delimiter, '"', usize::MAX, MAX_FIELDS);
+        let text = decode_text(bytes);
+        // The csv reader takes a one-byte delimiter; anything else falls back to sniffing.
+        let delimiter = delimiter.filter(char::is_ascii).unwrap_or_else(|| sniff_delimiter(&text, csv_name));
+        let mut rows = records(&text, delimiter, usize::MAX);
         rows.retain(|r| r.iter().any(|f| !f.trim().is_empty()));
         let width = rows.iter().map(Vec::len).max().unwrap_or(0);
         let fields: Vec<String> = if has_header && !rows.is_empty() {
@@ -76,6 +75,51 @@ impl MergeData {
         let col = self.fields.iter().position(|f| f == name)?;
         self.records.get(record)?.get(col).map(String::as_str)
     }
+}
+
+/// Text of a data file: UTF-8 or UTF-16 by byte order mark, UTF-8 without one, else Windows-1252
+/// (what spreadsheet programs on Windows write).
+fn decode_text(bytes: &[u8]) -> String {
+    if let Some((encoding, bom)) = encoding_rs::Encoding::for_bom(bytes) {
+        let (text, _) = encoding.decode_without_bom_handling(&bytes[bom..]);
+        return text.into_owned();
+    }
+    match std::str::from_utf8(bytes) {
+        Ok(s) => s.to_owned(),
+        Err(_) => encoding_rs::WINDOWS_1252.decode_without_bom_handling(bytes).0.into_owned(),
+    }
+}
+
+/// Up to `max` records of `text`, each cut to [`MAX_FIELDS`] fields. Rows may differ in length.
+fn records(text: &str, delimiter: char, max: usize) -> Vec<Vec<String>> {
+    let mut reader =
+        csv::ReaderBuilder::new().delimiter(u8::try_from(delimiter).unwrap_or(b',')).has_headers(false).flexible(true).from_reader(text.as_bytes());
+    // The text is valid UTF-8, so the reader only fails on I/O, which a byte slice cannot.
+    reader.records().map_while(Result::ok).take(max).map(|r| r.iter().take(MAX_FIELDS).map(str::to_owned).collect()).collect()
+}
+
+/// Picks comma, tab or semicolon: the one splitting the most of the first records into the same
+/// number (more than one) of fields as the first record. Ties prefer comma, then tab. A `.csv`
+/// file keeps comma when it splits every sampled record evenly.
+fn sniff_delimiter(text: &str, csv_name: bool) -> char {
+    const SAMPLE_RECORDS: usize = 50;
+    let score = |d: char| {
+        let rows = records(text, d, SAMPLE_RECORDS);
+        let rows: Vec<usize> = rows.iter().filter(|r| r.iter().any(|f| !f.trim().is_empty())).map(Vec::len).collect();
+        let first = rows.first().copied().unwrap_or(0);
+        let even = if first > 1 { rows.iter().filter(|&&n| n == first).count() } else { 0 };
+        (even, rows.len())
+    };
+    let scores = [',', '\t', ';'].map(|d| (d, score(d)));
+    if csv_name
+        && let Some((_, (even, total))) = scores.first()
+        && *even > 0
+        && even == total
+    {
+        return ',';
+    }
+    // max_by_key keeps the last maximum, so search in reverse to prefer the order above.
+    scores.iter().rev().max_by_key(|(_, (even, _))| *even).filter(|(_, (even, _))| *even > 0).map_or(',', |(d, _)| *d)
 }
 
 /// The merge file of `settings`, resolved against the document's folder.
@@ -189,6 +233,28 @@ mod tests {
         assert_eq!(d.value(0, "sku"), Some("B-1"));
         assert_eq!(d.value(0, "3"), Some(""));
         assert_eq!(d.value(1, "3"), Some("extra"));
+    }
+
+    #[test]
+    fn quoted_fields_and_comma_preference() {
+        let d = MergeData::parse(b"name,note\n\"Bolt, M4\",\"a;b\"\n", None, true, true);
+        assert_eq!(d.delimiter, ',');
+        assert_eq!(d.value(0, "name"), Some("Bolt, M4"));
+        assert_eq!(d.value(0, "note"), Some("a;b"));
+        // A .csv file written with semicolons (as some locales do) is still read right.
+        let d = MergeData::parse(b"a;b\n1;2\n", None, true, true);
+        assert_eq!(d.delimiter, ';');
+        // One column: comma, one field per row.
+        let d = MergeData::parse(b"name\nx\n", None, true, false);
+        assert_eq!(d.fields, ["name"]);
+        assert_eq!(d.value(0, "name"), Some("x"));
+    }
+
+    #[test]
+    fn decodes_utf16() {
+        let mut bytes = vec![0xFF, 0xFE];
+        bytes.extend("n\nä\n".encode_utf16().flat_map(u16::to_le_bytes));
+        assert_eq!(MergeData::parse(&bytes, None, true, false).value(0, "n"), Some("ä"));
     }
 
     #[test]

@@ -27,6 +27,11 @@ pub fn discover() -> Vec<DeviceEntry> {
     out
 }
 
+/// Every USB device ptouch-core supports: (model name, vendor id, product id), in its table's order.
+pub fn supported_usb_ids() -> Vec<(String, u16, u16)> {
+    ptouch_core::device::supported_devices().iter().map(|d| (d.name.to_owned(), d.vid, d.pid)).collect()
+}
+
 /// What a printer reports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrinterState {
@@ -138,6 +143,8 @@ pub struct MockLabel {
 /// A printer that records what it gets, for tests and dry runs.
 #[derive(Debug, Clone, Default)]
 pub struct MockBackend {
+    /// The model it claims to be; `None` is the default model (PT-E550W).
+    pub model: Option<String>,
     pub media: Option<DetectedMedia>,
     pub prepared: Vec<u8>,
     pub labels: Vec<MockLabel>,
@@ -146,11 +153,11 @@ pub struct MockBackend {
 
 impl Backend for MockBackend {
     fn model(&self) -> String {
-        "Mock PT-E550W".into()
+        self.model.clone().unwrap_or_else(|| rlabels_model::DEFAULT_PRINTER.to_owned())
     }
 
     fn head_dots(&self) -> u16 {
-        128
+        rlabels_profiles::printer_model(&self.model()).map_or(128, |m| m.head_dots)
     }
 
     fn query(&mut self) -> Result<PrinterState, PrintError> {

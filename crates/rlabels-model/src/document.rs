@@ -58,7 +58,7 @@ impl Default for Document {
     }
 }
 
-/// TZe 12 mm on a 180 dpi head (PT-E550W print area), the default for new documents.
+/// TZe 12 mm on the default printer (PT-E550W, 180 dpi), the default for new documents.
 pub fn default_media() -> MediaSpec {
     MediaSpec {
         id: "tze-12".into(),

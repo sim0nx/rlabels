@@ -21,7 +21,7 @@ pub use object::{
     BarcodeObject, Fit, FontSpec, HAlign, ImageObject, LineObject, Monochrome, Object, ObjectId, ObjectKind, QrEcc, ShapeStyle, Stroke, Symbology,
     TextObject, VAlign,
 };
-pub use profile::{CutMode, LabelProfile, LengthMode, MediaKind, MediaSpec, Orientation};
+pub use profile::{CutMode, DEFAULT_PRINTER, LabelProfile, LengthMode, MediaKind, MediaSpec, Orientation};
 pub use variable::{Variable, VariableKind, valid_name};
 
 /// Millimetres per inch.

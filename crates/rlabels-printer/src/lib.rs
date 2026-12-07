@@ -6,9 +6,9 @@ mod backend;
 mod job;
 mod raster;
 
-pub use backend::{Backend, DeviceEntry, MockBackend, MockLabel, PrinterState, PtouchBackend, SendOutcome, discover};
+pub use backend::{Backend, DeviceEntry, MockBackend, MockLabel, PrinterState, PtouchBackend, SendOutcome, discover, supported_usb_ids};
 pub use job::{JobOptions, JobReport, PreparedJob, PreparedLabel, prepare_job, run_job};
-pub use raster::{MAX_LINES_E550W, pack_lines};
+pub use raster::{MAX_LINES, pack_lines};
 
 /// Why printing failed.
 #[derive(Debug, thiserror::Error)]
@@ -19,6 +19,8 @@ pub enum PrintError {
     Printer(String),
     #[error("the label is designed for {expected}, but the printer has {found}")]
     MediaMismatch { expected: String, found: String },
+    #[error("the label is designed for a {expected}, but the printer is a {found}; switch the label to the {found} first")]
+    ModelMismatch { expected: String, found: String },
     #[error("label {index} is {mm:.0} mm long; the printer takes at most {max_mm:.0} mm per label")]
     TooLong { index: usize, mm: f64, max_mm: f64 },
     #[error("label {index} cannot be printed: {message}")]

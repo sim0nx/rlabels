@@ -3,28 +3,31 @@
 A label designer for Brother P-touch printers, written in Rust. It is inspired by
 [gLabels](https://github.com/j-evins/glabels-qt), prints directly over USB through
 [ptouch-rs](https://github.com/vowstar/ptouch-rs) (no CUPS driver needed) and draws its interface with
-[craft-libs](https://github.com/storytold/craft-libs).
+[iced](https://iced.rs).
 
-The first target is the **PT-E550W** on Linux (Debian 13). Other platforms and printers come later.
+It works with the Brother P-touch models ptouch-rs supports over USB (`rlabels udev-rules` lists
+them). Linux (Debian 13) comes first; other platforms come later.
 
-> Status: early development (phase 1). Printing to a real PT-E550W has not been tested yet; the print
-> path is tested against a simulated printer.
+> Status: early development (phase 1). Printing on a real printer has not been tested yet (the
+> PT-E550W is next); the print path is tested against a simulated printer.
 
 ## Features
 
 - Designer: text, boxes, ellipses, lines, images and barcodes, with move/resize handles, rotation,
-  rulers, grid and snapping, zoom, align and distribute, stacking order, lock and hide, copy/paste,
-  undo/redo and a black-and-white print preview.
+  rulers, grid and snapping, zoom, align and distribute, stacking order, lock and hide, cut/copy/paste,
+  duplicate, undo/redo, a black-and-white print preview and PNG export. The label is drawn by the
+  same renderer that prints it.
 - Barcodes and 2D codes: QR Code, Data Matrix, Aztec, PDF417, Code 128, Code 39, Code 93, EAN-13,
   EAN-8, UPC-A, UPC-E, ITF and Codabar. Codes snap to whole printer dots so they scan reliably.
-- Label setup: built-in TZe tape list (3.5 to 24 mm), length that grows with the content or is
-  fixed, margins, orientation (vertical by default) and cutting. Setups can be saved as presets,
+- Label setup: the printer model the label is for (a new label takes the connected printer's), its
+  TZe tape list (3.5 mm up to 24 or 36 mm, depending on the model) and print area, length that grows
+  with the content or is fixed, margins, orientation (vertical by default) and cutting. Setups can be saved as presets,
   managed in Settings and shared as `.rlpresets` files.
-- Tape detection: reads the inserted tape from the printer, offers to switch the label to it and warns
-  before printing on the wrong tape.
+- Printer and tape detection: reads the printer model and inserted tape, offers to switch the label to
+  them, warns before printing on the wrong tape and offers to switch a label made for another model.
 - Variables and data: text and codes hold `{{name}}` placeholders. Each variable is a data column
-  (with a sample value for single labels) or a date. The data table at the bottom shows a CSV or TSV
-  file; assign its columns to variables in the column headers, pick a row to preview it on the label,
+  (with a sample value for single labels) or a date, set up in the element's inspector. The data
+  table at the bottom shows a CSV or TSV file; assign its columns to variables in the column headers, pick a row to preview it on the label,
   and print one label per row.
 - Printing: copies, collation, a cut after each label or chain printing (one cut at the end), and
   cancelling a running job.
@@ -39,8 +42,8 @@ sudo ./install.sh
 ```
 
 This installs `rlabels` to `/usr/local/bin` and a udev rule
-(`/etc/udev/rules.d/60-rlabels-ptouch.rules`) that lets the logged-in user use the printer without
-root. Reconnect the printer afterwards. `sudo ./install.sh --uninstall` removes both.
+(`/etc/udev/rules.d/60-rlabels-ptouch.rules`) that lets the logged-in user use any supported printer
+without root. The rule is generated with `rlabels udev-rules`. Reconnect the printer afterwards. `sudo ./install.sh --uninstall` removes both.
 
 ## Build from source
 
@@ -63,9 +66,12 @@ rlabels printers             # list P-touch printers on USB
 rlabels status               # printer state and inserted tape
 rlabels print badge.rlabel --csv people.csv --copies 2 --cut chain
 rlabels print badge.rlabel --dry-run --png-dir out/   # check without printing
+rlabels print badge.rlabel --retarget                 # a design made for another model
+rlabels udev-rules           # the udev rule for every supported printer
 ```
 
-See `rlabels print --help` for all options.
+See `rlabels print --help` for all options. A design is made for one printer model; printing it on
+another model is refused unless `--retarget` switches it (check the result with `--png-dir`).
 
 ## File format
 
@@ -88,11 +94,14 @@ Git hooks run through [prek](https://github.com/j178/prek): `prek install`.
 | `rlabels-model` | Document model, `.rlabel` files, undo history |
 | `rlabels-barcode` | Barcode and 2D code encoding (rxing) |
 | `rlabels-render` | Rendering for screen, PNG and the print head (tiny-skia, cosmic-text, resvg) |
-| `rlabels-profiles` | Tape list, presets, tape detection matching |
-| `rlabels-merge` | CSV/TSV merge data, variables and counters |
+| `rlabels-profiles` | Printer models and their tape lists, presets, tape detection matching |
+| `rlabels-merge` | CSV/TSV merge data and variables |
 | `rlabels-printer` | Print jobs, raster packing, USB backend (ptouch-rs) |
-| `rlabels` | Designer GUI and command line |
+| `rlabels-editor` | Toolkit-free editing state: selection, tools, undoable edits |
+| `rlabels` | Designer GUI (iced) and command line |
 
 ## License
 
 GPL-3.0-or-later (see `LICENSE`). rlabels links ptouch-core, which is GPL-3.0-or-later.
+The interface icons are from [Lucide](https://lucide.dev) (ISC) and [Phosphor](https://phosphoricons.com)
+(MIT); their licences are in `crates/rlabels/icons/`.

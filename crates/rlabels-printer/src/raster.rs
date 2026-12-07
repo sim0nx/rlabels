@@ -2,8 +2,9 @@
 
 use rlabels_render::PrintBitmap;
 
-/// The most raster lines the PT-E550W takes for one label (about 1 m at 180 dpi).
-pub const MAX_LINES_E550W: usize = 7086;
+/// The most raster lines rlabels sends for one label: the PT-E550W's limit (about 1 m at 180 dpi).
+/// Used for every model until others' limits are known.
+pub const MAX_LINES: usize = 7086;
 
 /// One raster line per bitmap line, `head_dots / 8` bytes each, the printable band centred on
 /// the head. Bit order as ptouch-print and ptouch-rs send it: head dot `p` is bit `p % 8` of byte
@@ -36,7 +37,7 @@ mod tests {
 
     #[test]
     fn band_edges_land_where_ptouch_rs_puts_them() {
-        // ptouch-rs' own test: a 70-dot band (12 mm on the E550W), top dot of line 0 and bottom
+        // ptouch-rs' own test: a 70-dot band (12 mm on the PT-E550W), top dot of line 0 and bottom
         // dot of line 1.
         let mut bmp = PrintBitmap::new(2, 70);
         bmp.set(0, 0, true);

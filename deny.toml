@@ -27,10 +27,6 @@ allow = [
 [licenses.private]
 ignore = true
 
-# egui's default UI fonts (Ubuntu-Light, Hack, emoji-icon-font).
-[[licenses.exceptions]]
-crate = "epaint_default_fonts"
-allow = ["OFL-1.1", "Ubuntu-font-1.0"]
 
 [bans]
 multiple-versions = "allow"
@@ -42,15 +38,9 @@ unknown-registry = "deny"
 unknown-git = "deny"
 # Git dependencies are pinned to immutable revisions in Cargo.toml / Cargo.lock.
 allow-git = [
-    # Printer driver (PT-E550W raster protocol).
+    # Printer driver (Brother P-touch raster protocol).
     "https://github.com/vowstar/ptouch-rs",
-    # GUI framework and the egui / winit fork revisions it pins.
-    "https://github.com/storytold/craft-libs",
-    "https://github.com/storytold/egui",
-    "https://github.com/storytold/winit",
 ]
-# craft-libs reaches further storytold repositories (vectorcraft, winprint.rs), pinned in Cargo.lock.
-allow-org = { github = ["storytold"] }
 
 [advisories]
 yanked = "deny"
@@ -60,6 +50,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; Linux a11y stack via accesskit_unix" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; Linux a11y stack via accesskit_unix" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; Linux a11y stack via accesskit_unix" },
-    # chrono is unmaintained (no vulnerability, no release to move to); craft-libs depends on it too.
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no successor yet, also required by craft-libs" },
+    # chrono is unmaintained (no vulnerability, no release to move to).
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no successor yet" },
 ]

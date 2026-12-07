@@ -12,12 +12,14 @@ rlabels-render = { workspace = true }
 rlabels-merge = { workspace = true }
 rlabels-profiles = { workspace = true }
 rlabels-printer = { workspace = true }
-craft = { workspace = true, features = ["ui", "ui-app", "dialogs"] }
+rlabels-editor = { workspace = true }
+iced = { workspace = true }
+rfd = { workspace = true }
+dirs = { workspace = true }
 anyhow = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
 log = { workspace = true }
-raw-window-handle = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]

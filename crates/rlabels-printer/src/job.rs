@@ -2,7 +2,7 @@
 
 use crate::PrintError;
 use crate::backend::{Backend, SendOutcome};
-use crate::raster::{MAX_LINES_E550W, pack_lines};
+use crate::raster::{MAX_LINES, pack_lines};
 use chrono::{DateTime, Local};
 use rlabels_merge::{LabelValues, MergeData, job_items};
 use rlabels_model::{CutMode, Document, dots_to_mm};
@@ -74,12 +74,12 @@ pub fn prepare_job(
                 bmp
             }
         };
-        if bitmap.lines as usize > MAX_LINES_E550W {
+        if bitmap.lines as usize > MAX_LINES {
             let dpi = f64::from(doc.profile.media.dpi);
             return Err(PrintError::TooLong {
                 index: i + 1,
                 mm: dots_to_mm(f64::from(bitmap.lines), dpi),
-                max_mm: dots_to_mm(MAX_LINES_E550W as f64, dpi),
+                max_mm: dots_to_mm(MAX_LINES as f64, dpi),
             });
         }
         labels.push(PreparedLabel { bitmap, record: item.record });
@@ -95,7 +95,8 @@ pub struct JobReport {
     pub unconfirmed: usize,
 }
 
-/// Sends a prepared job. Checks the printer's state and cassette first. Between labels it checks
+/// Sends a prepared job. Checks the printer's model, state and cassette first: a label designed for
+/// another model is refused (its resolution and print area may differ). Between labels it checks
 /// `cancel`; a cancelled chain is fed and cut so the printed labels come out.
 pub fn run_job(
     backend: &mut dyn Backend,
@@ -105,6 +106,10 @@ pub fn run_job(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<JobReport, PrintError> {
+    let found = rlabels_profiles::base_model(&backend.model()).to_owned();
+    if found != doc.profile.printer {
+        return Err(PrintError::ModelMismatch { expected: doc.profile.printer.clone(), found });
+    }
     let state = backend.query()?;
     if let Some(e) = state.error {
         return Err(PrintError::Printer(e));
@@ -113,9 +118,7 @@ pub fn run_job(
         && !opts.ignore_media_mismatch
         && !rlabels_profiles::profile_fits(&doc.profile, &media)
     {
-        let found = rlabels_profiles::match_media(&media)
-            .map(|m| m.name)
-            .unwrap_or_else(|| format!("{} mm {}", media.width_code, media.kind().map(|k| k.name()).unwrap_or("media")));
+        let found = rlabels_profiles::detected_name(&doc.profile.printer, &media);
         return Err(PrintError::MediaMismatch { expected: doc.profile.media.name.clone(), found });
     }
     backend.prepare(doc.profile.media.width_code)?;
@@ -210,6 +213,17 @@ mod tests {
         let opts = JobOptions { ignore_media_mismatch: true, ..JobOptions::default() };
         run_job(&mut printer, &d, &job, &opts, &AtomicBool::new(false), &mut |_, _| {}).expect("print");
         assert_eq!(printer.labels.len(), 1);
+    }
+
+    #[test]
+    fn another_model_is_refused() {
+        let d = doc();
+        let mut r = Renderer::new();
+        let job = prepare_job(&mut r, &d, None, &JobOptions::default(), Local::now()).expect("prepare");
+        let mut printer = MockBackend { model: Some("PT-9700PC".into()), media: tape(12), ..MockBackend::default() };
+        let err = run_job(&mut printer, &d, &job, &JobOptions::default(), &AtomicBool::new(false), &mut |_, _| {});
+        assert!(matches!(err, Err(PrintError::ModelMismatch { .. })), "{err:?}");
+        assert!(printer.labels.is_empty());
     }
 
     #[test]
