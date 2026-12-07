@@ -29,6 +29,7 @@ ptouch-core = { git = "https://github.com/vowstar/ptouch-rs", rev = "3fbbaa118cb
 anyhow = "1"
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
 clap = { version = "4.6", features = ["derive"] }
+clap_mangen = "0.2"
 cosmic-text = "0.19"
 csv = "1.4"
 dirs = "6"

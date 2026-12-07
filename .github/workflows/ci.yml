@@ -3,8 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
+  # The release workflow runs these checks before it packages a tag.
+  workflow_call:
 
 permissions:
   contents: read
@@ -36,20 +37,3 @@ jobs:
         with:
           command: check
 
-  dist:
-    name: Linux tarball
-    needs: [check, deny]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: System packages
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
-      - name: Toolchain (from rust-toolchain.toml)
-        run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: packaging/linux/dist.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rlabels-linux
-          path: dist/*.tar.gz

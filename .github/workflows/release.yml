@@ -1,0 +1,132 @@
+name: Release
+
+# A tag vX.Y.Z (e.g. v0.1.0) builds the .deb (Debian 13 and Ubuntu 26.04) and the Linux tarball
+# and publishes both as a GitHub Release. Other tags are ignored.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          tag="$GITHUB_REF_NAME"
+          fail() { echo "::error::$1"; exit 1; }
+          echo "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail "tag $tag is not vX.Y.Z"
+          version="${tag#v}"
+          cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          [ "$version" = "$cargo_version" ] || fail "tag $tag but Cargo.toml has version $cargo_version"
+          grep -q "<release version=\"$version\"" packaging/linux/io.github.sim0nx.rlabels.metainfo.xml \
+            || fail "add <release version=\"$version\" date=\"...\"/> to packaging/linux/io.github.sim0nx.rlabels.metainfo.xml"
+          ! grep -q 'maintainer = "MAINTAINER PLACEHOLDER' crates/rlabels/Cargo.toml \
+            || fail "set the maintainer in [package.metadata.deb] (crates/rlabels/Cargo.toml)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deb:
+    name: .deb (built on Debian 13)
+    needs: [version, ci]
+    runs-on: ubuntu-latest
+    container: debian:13
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: System packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config libudev-dev python3 lintian
+      - uses: actions/checkout@v4
+      - name: Toolchain (from rust-toolchain.toml)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo-deb and cargo-about
+        run: |
+          cargo install --locked cargo-deb@3.8.0
+          cargo install --locked --features cli cargo-about@0.9.3
+      - run: packaging/debian/build-deb.sh
+      - name: lintian (errors fail the release)
+        run: lintian --fail-on error --info --pedantic dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+
+  install-test:
+    name: Install on ${{ matrix.image }}
+    needs: [version, deb]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      matrix:
+        image: ["debian:13", "ubuntu:26.04"]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: deb
+      - name: Install, run, remove
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./rlabels_*.deb
+          test "$(rlabels --version)" = "rlabels ${{ needs.version.outputs.version }}"
+          test -f /usr/lib/udev/rules.d/60-rlabels-ptouch.rules
+          test -f /usr/share/applications/io.github.sim0nx.rlabels.desktop
+          apt-get remove -y rlabels
+
+  tarball:
+    name: Linux tarball
+    needs: [version, ci]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libudev-dev
+      - name: Toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: packaging/linux/dist.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tarball
+          path: dist/*.tar.gz
+
+  release:
+    name: GitHub Release
+    needs: [version, install-test, tarball]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum -- * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "rlabels ${{ needs.version.outputs.version }}" \
+            --generate-notes \
+            --verify-tag \
+            ./*

@@ -20,8 +20,45 @@ dirs = { workspace = true }
 anyhow = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
+clap_mangen = { workspace = true }
+image = { workspace = true }
 log = { workspace = true }
 serde_json = { workspace = true }
 
 [lints]
 workspace = true
+
+# The .deb (cargo-deb; built by packaging/debian/build-deb.sh, which first generates the man page,
+# copyright and changelog in dist/deb-assets/). Asset sources are relative to this crate.
+[package.metadata.deb]
+name = "rlabels"
+# Set before the first release tag: "Name <address>". The release workflow refuses the placeholder.
+maintainer = "Georges Toth <georges@trypill.org>"
+copyright = "2026 Georges Toth"
+license-file = "../../dist/deb-assets/copyright"
+changelog = "../../dist/deb-assets/changelog"
+section = "graphics"
+priority = "optional"
+revision = "1"
+depends = "$auto"
+recommends = "xdg-desktop-portal, fonts-dejavu-core"
+extended-description = """\
+rlabels is a label designer for Brother P-touch tape printers. It prints directly over USB, \
+without a printer driver: text, shapes, images and barcodes (QR, Data Matrix, Aztec, PDF417, \
+1D codes), tape detection, merge data from CSV files with one label per row, date variables, \
+chain printing and a command line for batch printing."""
+maintainer-scripts = "../../packaging/debian/"
+assets = [
+    ["target/release/rlabels", "usr/bin/", "755"],
+    ["../../packaging/linux/60-rlabels-ptouch.rules", "usr/lib/udev/rules.d/", "644"],
+    ["../../packaging/linux/io.github.sim0nx.rlabels.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/io.github.sim0nx.rlabels.xml", "usr/share/mime/packages/", "644"],
+    ["../../packaging/linux/io.github.sim0nx.rlabels.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["../../packaging/linux/icons/io.github.sim0nx.rlabels.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+    ["../../packaging/linux/icons/io.github.sim0nx.rlabels-48.png", "usr/share/icons/hicolor/48x48/apps/io.github.sim0nx.rlabels.png", "644"],
+    ["../../packaging/linux/icons/io.github.sim0nx.rlabels-128.png", "usr/share/icons/hicolor/128x128/apps/io.github.sim0nx.rlabels.png", "644"],
+    ["../../packaging/linux/icons/io.github.sim0nx.rlabels-256.png", "usr/share/icons/hicolor/256x256/apps/io.github.sim0nx.rlabels.png", "644"],
+    ["../../dist/deb-assets/rlabels.1.gz", "usr/share/man/man1/", "644"],
+    ["../../README.md", "usr/share/doc/rlabels/", "644"],
+    ["../../packaging/debian/lintian-overrides", "usr/share/lintian/overrides/rlabels", "644"],
+]

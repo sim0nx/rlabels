@@ -13,8 +13,8 @@ them). Linux (Debian 13) comes first; other platforms come later.
 The design in the screenshot is [`docs/demo.rlabel`](docs/demo.rlabel), with its data in
 [`docs/demo.csv`](docs/demo.csv).
 
-> Status: early development (phase 1). Printing on a real printer has not been tested yet (the
-> PT-E550W is next); the print path is tested against a simulated printer.
+> Status: early development (phase 1). Tested on a real Brother PT-E550W; other models ptouch-rs
+> supports should work but are untested.
 
 ## Features
 
@@ -40,15 +40,30 @@ The design in the screenshot is [`docs/demo.rlabel`](docs/demo.rlabel), with its
 
 ## Install
 
+### Debian 13 / Ubuntu 26.04
+
+Download `rlabels_X.Y.Z-1_amd64.deb` from the [releases](https://github.com/sim0nx/rlabels/releases)
+and install it:
+
+```sh
+sudo apt install ./rlabels_0.1.0-1_amd64.deb
+```
+
+This installs the designer (with a menu entry and the `.rlabel` file type), the `rlabels` command
+and a udev rule (`/usr/lib/udev/rules.d/60-rlabels-ptouch.rules`) that lets the logged-in user use
+any supported printer without root. Reconnect the printer afterwards.
+
+### Other Linux distributions
+
 Download the release tarball, unpack it and run:
 
 ```sh
 sudo ./install.sh
 ```
 
-This installs `rlabels` to `/usr/local/bin` and a udev rule
-(`/etc/udev/rules.d/60-rlabels-ptouch.rules`) that lets the logged-in user use any supported printer
-without root. The rule is generated with `rlabels udev-rules`. Reconnect the printer afterwards. `sudo ./install.sh --uninstall` removes both.
+This installs `rlabels` to `/usr/local/bin` and the udev rule to `/etc/udev/rules.d/`. The rule is
+generated with `rlabels udev-rules`. Reconnect the printer afterwards. `sudo ./install.sh --uninstall`
+removes both.
 
 ## Build from source
 
@@ -60,7 +75,16 @@ sudo apt install build-essential pkg-config libudev-dev
 cargo build --release
 ```
 
-The binary is `target/release/rlabels`. `packaging/linux/dist.sh` builds the release tarball.
+The binary is `target/release/rlabels`. `packaging/linux/dist.sh` builds the release tarball and
+`packaging/debian/build-deb.sh` the .deb (needs `cargo install cargo-deb` and
+`cargo install --features cli cargo-about`, plus `python3`).
+
+## Releases
+
+Pushing a tag `vX.Y.Z` that matches the version in `Cargo.toml` builds the .deb (on Debian 13,
+checked with lintian, test-installed on Debian 13 and Ubuntu 26.04) and the tarball, and publishes
+them with `SHA256SUMS` as a GitHub Release. Before tagging, add a `<release>` entry to
+`packaging/linux/io.github.sim0nx.rlabels.metainfo.xml`.
 
 ## Usage
 
@@ -109,4 +133,5 @@ Git hooks run through [prek](https://github.com/j178/prek): `prek install`.
 
 GPL-3.0-or-later (see `LICENSE`). rlabels links ptouch-core, which is GPL-3.0-or-later.
 The interface icons are from [Lucide](https://lucide.dev) (ISC) and [Phosphor](https://phosphoricons.com)
-(MIT); their licences are in `crates/rlabels/icons/`.
+(MIT); their licences are in `crates/rlabels/icons/`. The app icon's "Aa" uses glyph outlines from
+DejaVu Sans Bold (Bitstream Vera licence).

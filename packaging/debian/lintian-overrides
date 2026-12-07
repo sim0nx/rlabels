@@ -1,0 +1,4 @@
+# rlabels is distributed from its GitHub releases, not uploaded to the Debian archive.
+rlabels: initial-upload-closes-no-bugs
+# A typo inside a third-party licence text (cargo-about output), not ours to fix.
+rlabels: spelling-error-in-copyright Contributers Contributors

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=rlabels
+GenericName=Label Designer
+Comment=Design and print labels on Brother P-touch printers
+Exec=rlabels %f
+Icon=io.github.sim0nx.rlabels
+Terminal=false
+Categories=Office;
+Keywords=label;P-touch;Brother;printer;tape;barcode;QR;
+MimeType=application/x-rlabel;
+StartupNotify=true
+StartupWMClass=io.github.sim0nx.rlabels

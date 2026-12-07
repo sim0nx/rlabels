@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.sim0nx.rlabels</id>
+  <name>rlabels</name>
+  <summary>Design and print labels on Brother P-touch printers</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="io.github.sim0nx">
+    <name>sim0nx</name>
+  </developer>
+  <description>
+    <p>
+      rlabels is a label designer for Brother P-touch tape printers. It prints directly over USB,
+      without a printer driver.
+    </p>
+    <ul>
+      <li>Text, boxes, ellipses, lines, images and barcodes (QR, Data Matrix, Aztec, PDF417, 1D codes)</li>
+      <li>Tape detection from the connected printer</li>
+      <li>Merge data from CSV files: one label per row, with a live preview</li>
+      <li>Date variables, chain printing and a command line for batch printing</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.sim0nx.rlabels.desktop</launchable>
+  <url type="homepage">https://github.com/sim0nx/rlabels</url>
+  <url type="bugtracker">https://github.com/sim0nx/rlabels/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Designing an asset tag with merge data</caption>
+      <image>https://raw.githubusercontent.com/sim0nx/rlabels/main/docs/screenshot.png</image>
+    </screenshot>
+  </screenshots>
+  <provides>
+    <binary>rlabels</binary>
+    <mediatype>application/x-rlabel</mediatype>
+    <!-- Every printer ptouch-rs supports; a test in cli.rs keeps this list current. -->
+    <modalias>usb:v04F9p2001d*</modalias>
+    <modalias>usb:v04F9p2002d*</modalias>
+    <modalias>usb:v04F9p2004d*</modalias>
+    <modalias>usb:v04F9p2007d*</modalias>
+    <modalias>usb:v04F9p200Fd*</modalias>
+    <modalias>usb:v04F9p203Cd*</modalias>
+    <modalias>usb:v04F9p2011d*</modalias>
+    <modalias>usb:v04F9p201Ad*</modalias>
+    <modalias>usb:v04F9p2019d*</modalias>
+    <modalias>usb:v04F9p201Fd*</modalias>
+    <modalias>usb:v04F9p202Cd*</modalias>
+    <modalias>usb:v04F9p202Dd*</modalias>
+    <modalias>usb:v04F9p2030d*</modalias>
+    <modalias>usb:v04F9p2031d*</modalias>
+    <modalias>usb:v04F9p2041d*</modalias>
+    <modalias>usb:v04F9p205Ed*</modalias>
+    <modalias>usb:v04F9p205Fd*</modalias>
+    <modalias>usb:v04F9p2060d*</modalias>
+    <modalias>usb:v04F9p2061d*</modalias>
+    <modalias>usb:v04F9p2062d*</modalias>
+    <modalias>usb:v04F9p2064d*</modalias>
+    <modalias>usb:v04F9p2065d*</modalias>
+    <modalias>usb:v04F9p20DFd*</modalias>
+    <modalias>usb:v04F9p2073d*</modalias>
+    <modalias>usb:v04F9p20E0d*</modalias>
+    <modalias>usb:v04F9p2074d*</modalias>
+    <modalias>usb:v04F9p20E1d*</modalias>
+    <modalias>usb:v04F9p20AFd*</modalias>
+    <modalias>usb:v04F9p2201d*</modalias>
+    <modalias>usb:v04F9p2202d*</modalias>
+    <modalias>usb:v04F9p2203d*</modalias>
+    <modalias>usb:v04F9p224Ad*</modalias>
+  </provides>
+  <categories>
+    <category>Office</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07"/>
+  </releases>
+</component>

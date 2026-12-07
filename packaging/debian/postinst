@@ -1,0 +1,8 @@
+#!/bin/sh
+# Applies the printer udev rule to printers that are already plugged in.
+set -e
+
+if [ "$1" = "configure" ] && command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload-rules || true
+    udevadm trigger --subsystem-match=usb --attr-match=idVendor=04f9 || true
+fi
