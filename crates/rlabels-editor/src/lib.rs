@@ -44,12 +44,25 @@ impl Tool {
     }
 }
 
-/// Where an object goes across the tape, within the printable band.
+/// A position on one axis of the print area: its start, centre or end.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TapeAlign {
+pub enum Anchor {
     Start,
     Center,
     End,
+}
+
+impl Anchor {
+    pub const ALL: [Anchor; 3] = [Anchor::Start, Anchor::Center, Anchor::End];
+
+    /// The shift that puts the span `lo..hi` at this anchor of `a0..a1`.
+    fn shift(self, (lo, hi): (f64, f64), (a0, a1): (f64, f64)) -> f64 {
+        match self {
+            Anchor::Start => a0 - lo,
+            Anchor::Center => (a0 + a1) / 2.0 - (lo + hi) / 2.0,
+            Anchor::End => a1 - hi,
+        }
+    }
 }
 
 /// How selected objects line up.
@@ -284,29 +297,23 @@ impl Editor {
         });
     }
 
-    /// Moves each selected object to the start, middle or end of the printable band across the
-    /// tape.
-    pub fn align_on_tape(&mut self, how: TapeAlign) {
+    /// Moves the selection, as one block, to a corner, an edge or the centre of the print area
+    /// (the printable band across the tape, the label length along it). `x` and `y` are on the
+    /// design axes; `None` leaves that axis alone.
+    pub fn place(&mut self, x: Option<Anchor>, y: Option<Anchor>) {
         let sel = self.selection.clone();
-        if sel.is_empty() {
+        let movable: Vec<(f64, f64, f64, f64)> = self.doc.objects.iter().filter(|o| sel.contains(&o.id) && !o.locked).map(Object::bounds).collect();
+        if movable.is_empty() {
             return;
         }
-        let (b0, b1) = self.doc.band();
-        let across_x = self.doc.profile.orientation == Orientation::Vertical;
-        self.edit("Align on the tape", |doc| {
+        let b = movable.iter().fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |a, b| (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3)));
+        let (ax0, ay0, ax1, ay1) = self.doc.print_area();
+        let dx = x.map_or(0.0, |a| a.shift((b.0, b.2), (ax0, ax1)));
+        let dy = y.map_or(0.0, |a| a.shift((b.1, b.3), (ay0, ay1)));
+        self.edit("Place in the print area", |doc| {
             for o in doc.objects.iter_mut().filter(|o| sel.contains(&o.id) && !o.locked) {
-                let (x0, y0, x1, y1) = o.bounds();
-                let (lo, hi) = if across_x { (x0, x1) } else { (y0, y1) };
-                let d = match how {
-                    TapeAlign::Start => b0 - lo,
-                    TapeAlign::Center => (b0 + b1) / 2.0 - (lo + hi) / 2.0,
-                    TapeAlign::End => b1 - hi,
-                };
-                if across_x {
-                    o.x += d;
-                } else {
-                    o.y += d;
-                }
+                o.x += dx;
+                o.y += dy;
             }
         });
     }
@@ -520,10 +527,15 @@ mod tests {
         let (b0, b1) = e.doc.band();
         let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
         let id = e.add_object(ObjectKind::Box(ShapeStyle::default()), (0.0, 2.0, 4.0, 3.0));
-        e.align_on_tape(TapeAlign::End);
-        assert!(close(e.doc.objects[0].x + 4.0, b1));
-        e.align_on_tape(TapeAlign::Center);
+        e.place(Some(Anchor::End), None);
+        assert!(close(e.doc.objects[0].x + 4.0, b1) && close(e.doc.objects[0].y, 2.0));
+        e.place(Some(Anchor::Center), None);
         assert!(close(e.doc.objects[0].x + 2.0, (b0 + b1) / 2.0));
+        let (_, ay0, _, ay1) = e.doc.print_area();
+        e.place(Some(Anchor::Start), Some(Anchor::End));
+        assert!(close(e.doc.objects[0].x, b0) && close(e.doc.objects[0].y + 3.0, ay1));
+        e.place(None, Some(Anchor::Start));
+        assert!(close(e.doc.objects[0].y, ay0));
         e.fill_tape_width();
         let o = e.doc.object(id).expect("box");
         assert!(close(o.x, b0) && close(o.w, b1 - b0) && close(o.h, 3.0));
@@ -545,7 +557,8 @@ mod tests {
         // Horizontal labels: the band runs along y.
         e.doc.profile.orientation = Orientation::Horizontal;
         e.selection = vec![id];
-        e.align_on_tape(TapeAlign::Start);
+        let (b0, _) = e.doc.band();
+        e.place(None, Some(Anchor::Start));
         assert!(close(e.doc.object(id).expect("box").y, b0));
     }
 }

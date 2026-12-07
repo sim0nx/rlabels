@@ -7,6 +7,7 @@
 mod canvas;
 mod cli;
 mod datatable;
+mod dialogs;
 mod icons;
 mod inspector;
 mod menu;
@@ -19,7 +20,7 @@ mod widgets;
 use clap::Parser;
 use iced::widget::{center, column, container, mouse_area, opaque, row, rule, stack, text, text_editor};
 use iced::{Background, Border, Color, Element, Length, Subscription, Task, Theme, keyboard, window};
-use rlabels_editor::{Align, Editor, TapeAlign, Tool};
+use rlabels_editor::{Align, Anchor, Editor, Tool};
 use rlabels_merge::{LabelItem, LabelValues, MergeData};
 use rlabels_model::{CutMode, Document, HAlign, ObjectId, ObjectKind, Orientation, Symbology, VAlign};
 use rlabels_profiles::Preset;
@@ -39,13 +40,26 @@ fn main() {
         .title(App::title)
         .subscription(App::subscription)
         .theme(|_: &App| Theme::Light)
-        .window_size((1280.0, 860.0))
+        .window(window::Settings {
+            size: iced::Size::new(1280.0, 860.0),
+            icon: app_icon(),
+            platform_specific: window::settings::PlatformSpecific { application_id: "io.github.sim0nx.rlabels".to_owned(), ..Default::default() },
+            ..window::Settings::default()
+        })
         .exit_on_close_request(false)
         .run();
     if let Err(e) = result {
         eprintln!("rlabels: {e}");
         std::process::exit(1);
     }
+}
+
+/// The window icon (the packaged app icon).
+fn app_icon() -> Option<window::Icon> {
+    let png = include_bytes!("../../../packaging/linux/icons/io.github.sim0nx.rlabels-128.png");
+    let img = image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.into_rgba8();
+    let (w, h) = img.dimensions();
+    window::icon::from_rgba(img.into_raw(), w, h).ok()
 }
 
 /// What to do once unsaved changes are saved or dropped.
@@ -87,6 +101,65 @@ pub enum Num {
     Threshold,
     Copies,
 }
+
+impl Num {
+    const ALL: [Num; 16] = [
+        Num::X,
+        Num::Y,
+        Num::W,
+        Num::H,
+        Num::Rotation,
+        Num::FontSize,
+        Num::LineSpacing,
+        Num::MinLength,
+        Num::FixedLength,
+        Num::Leading,
+        Num::Trailing,
+        Num::LineWidth,
+        Num::OutlineWidth,
+        Num::Radius,
+        Num::Threshold,
+        Num::Copies,
+    ];
+
+    /// The id of the field's text input, to ask whether it has focus.
+    pub fn widget_id(self) -> iced::widget::Id {
+        iced::widget::Id::from(format!("num-{self:?}"))
+    }
+
+    /// One step of the field: Shift makes it ten times bigger, Ctrl or Alt ten times smaller
+    /// (whole-number fields keep a step of at least 1).
+    pub fn step(self, m: keyboard::Modifiers) -> f64 {
+        let (base, whole): (f64, bool) = match self {
+            Num::Rotation | Num::Threshold | Num::Copies => (1.0, true),
+            Num::LineSpacing | Num::LineWidth | Num::OutlineWidth => (0.05, false),
+            Num::Radius => (0.1, false),
+            // Positions, sizes and margins in mm; the font size in pt.
+            _ => (0.5, false),
+        };
+        let k = if m.shift() {
+            10.0
+        } else if m.control() || m.alt() {
+            0.1
+        } else {
+            1.0
+        };
+        if whole { (base * k).max(1.0) } else { base * k }
+    }
+}
+
+/// A number field whose label is being dragged.
+#[derive(Debug, Clone, Copy)]
+pub struct Scrub {
+    pub field: Num,
+    /// The pointer's x where the drag started, once known.
+    pub origin: Option<f32>,
+    /// Steps applied so far.
+    pub applied: i32,
+}
+
+/// Pointer travel per step while dragging a field's label.
+const SCRUB_PX: f32 = 4.0;
 
 /// A change to the label setup.
 #[derive(Debug, Clone)]
@@ -140,6 +213,8 @@ pub enum Message {
     Settings(settings::SettingsMsg),
     // Menus and keys.
     Menu(Option<menu::Menu>),
+    /// The pointer moved onto a menu title: switch to it if a menu is open.
+    MenuHover(menu::Menu),
     MenuCommand(Box<Message>),
     Key(keyboard::Event),
     // Editing.
@@ -156,10 +231,19 @@ pub enum Message {
     Pick(ObjectId),
     ToggleVisible(ObjectId),
     ToggleLock(ObjectId),
-    TapeAlign(Option<TapeAlign>),
+    /// Moves the selection in the print area; `None` keeps that axis.
+    Place(Option<Anchor>, Option<Anchor>),
+    FillTape,
     Align(Align),
     Distribute(bool),
     Number(Num, String),
+    /// The wheel over a number field, in lines (up is positive).
+    NumWheel(Num, f32),
+    /// Up/Down pressed: the number field that has focus, if any, and the steps.
+    NumKey(Option<Num>, f64),
+    ScrubStart(Num),
+    ScrubMove(f32),
+    ScrubEnd,
     Profile(ProfileEdit),
     Object(ObjEdit),
     TextAction(text_editor::Action),
@@ -228,6 +312,11 @@ pub struct App {
     pub recent: Vec<PathBuf>,
     /// The printer model of the last label set up, for new labels when no printer is connected.
     pub last_model: String,
+    /// The modifier keys held now.
+    pub modifiers: keyboard::Modifiers,
+    pub scrub: Option<Scrub>,
+    /// Wheel travel not yet turned into a step (touchpads send fractions of a line).
+    pub wheel: f32,
 }
 
 fn last_model_path() -> Option<PathBuf> {
@@ -288,6 +377,9 @@ impl App {
             place_image: None,
             recent: load_recent(),
             last_model: load_last_model(),
+            modifiers: keyboard::Modifiers::default(),
+            scrub: None,
+            wheel: 0.0,
         };
         app.printer.refresh();
         let profile = app.new_label_profile(app.ed.doc.profile.clone());
@@ -304,7 +396,16 @@ impl App {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        Subscription::batch([keyboard::listen().map(Message::Key), window::close_requests().map(|_| Message::CloseRequested)])
+        let scrub = if self.scrub.is_some() {
+            iced::event::listen_with(|event, _, _| match event {
+                iced::Event::Mouse(iced::mouse::Event::CursorMoved { position }) => Some(Message::ScrubMove(position.x)),
+                iced::Event::Mouse(iced::mouse::Event::ButtonReleased(iced::mouse::Button::Left)) => Some(Message::ScrubEnd),
+                _ => None,
+            })
+        } else {
+            Subscription::none()
+        };
+        Subscription::batch([keyboard::listen().map(Message::Key), window::close_requests().map(|_| Message::CloseRequested), scrub])
     }
 
     /// Placeholder values for the canvas: the previewed data row, samples and dates.
@@ -485,7 +586,7 @@ impl App {
             }
             After::Open => {
                 let dialog = rfd::AsyncFileDialog::new().set_title("Open label").add_filter("rlabels label", &[rlabels_model::file::EXTENSION]);
-                Task::perform(async move { dialog.pick_file().await.map(|f| f.path().to_owned()) }, Message::Opened)
+                crate::dialogs::pick_file(dialog, Message::Opened)
             }
             After::OpenPath(path) => {
                 self.open_path(&path);
@@ -566,7 +667,7 @@ impl App {
             Message::ExportPng => {
                 let name = format!("{}.png", self.ed.title().trim_end_matches(".rlabel"));
                 let dialog = rfd::AsyncFileDialog::new().set_title("Export PNG").add_filter("PNG image", &["png"]).set_file_name(name);
-                return Task::perform(async move { dialog.save_file().await.map(|f| f.path().to_owned()) }, Message::ExportPngTo);
+                return crate::dialogs::save_file(dialog, Message::ExportPngTo);
             }
             Message::ExportPngTo(Some(path)) => self.export_png(&path),
             Message::Settings(m) => return settings::update(self, m),
@@ -576,6 +677,11 @@ impl App {
             | Message::ExportPngTo(None)
             | Message::ImagePicked(None, _) => {}
             Message::Menu(m) => self.menu = m,
+            Message::MenuHover(m) => {
+                if self.menu.is_some() {
+                    self.menu = Some(m);
+                }
+            }
             Message::MenuCommand(m) => {
                 self.menu = None;
                 return self.handle(*m);
@@ -594,11 +700,34 @@ impl App {
             Message::Pick(id) => self.ed.selection = vec![id],
             Message::ToggleVisible(id) => self.edit_object_by(id, "Show or hide", |o| o.visible = !o.visible),
             Message::ToggleLock(id) => self.edit_object_by(id, "Lock", |o| o.locked = !o.locked),
-            Message::TapeAlign(Some(how)) => self.ed.align_on_tape(how),
-            Message::TapeAlign(None) => self.ed.fill_tape_width(),
+            Message::Place(x, y) => self.ed.place(x, y),
+            Message::FillTape => self.ed.fill_tape_width(),
             Message::Align(a) => self.ed.align(a),
             Message::Distribute(h) => self.ed.distribute(h),
             Message::Number(field, value) => self.number(field, value),
+            Message::NumWheel(field, lines) => {
+                self.wheel += lines;
+                let steps = self.wheel.trunc();
+                if steps != 0.0 {
+                    self.wheel -= steps;
+                    self.step_number(field, f64::from(steps));
+                }
+            }
+            Message::NumKey(Some(field), steps) => self.step_number(field, steps),
+            Message::NumKey(None, steps) => self.ed.nudge(0.0, -steps * if self.modifiers.shift() { 0.1 } else { 1.0 }),
+            Message::ScrubStart(field) => self.scrub = Some(Scrub { field, origin: None, applied: 0 }),
+            Message::ScrubMove(x) => {
+                if let Some(sc) = &mut self.scrub {
+                    let origin = *sc.origin.get_or_insert(x);
+                    let total = ((x - origin) / SCRUB_PX) as i32;
+                    let (field, delta) = (sc.field, total - sc.applied);
+                    sc.applied = total;
+                    if delta != 0 {
+                        self.step_number(field, f64::from(delta));
+                    }
+                }
+            }
+            Message::ScrubEnd => self.scrub = None,
             Message::Profile(p) => self.profile(p),
             Message::Object(e) => self.object(e),
             Message::TextAction(action) => self.text_action(action),
@@ -637,7 +766,11 @@ impl App {
 
     fn key(&mut self, event: &keyboard::Event) -> Task<Message> {
         use keyboard::key::Named;
+        if let keyboard::Event::ModifiersChanged(m) = event {
+            self.modifiers = *m;
+        }
         let keyboard::Event::KeyPressed { key, modifiers, .. } = event else { return Task::none() };
+        self.modifiers = *modifiers;
         let (cmd, shift) = (modifiers.command(), modifiers.shift());
         let message = match key.as_ref() {
             keyboard::Key::Character(c) if cmd => match (c, shift) {
@@ -670,15 +803,16 @@ impl App {
                 self.ed.tool = Tool::Select;
                 return Task::none();
             }
-            keyboard::Key::Named(n @ (Named::ArrowLeft | Named::ArrowRight | Named::ArrowUp | Named::ArrowDown)) => {
+            keyboard::Key::Named(n @ (Named::ArrowUp | Named::ArrowDown)) => {
+                // Steps the number field that has focus; without one, nudges the selection.
+                let steps = if n == Named::ArrowUp { 1.0 } else { -1.0 };
+                let probes = Num::ALL.map(|f| iced::widget::operation::is_focused(f.widget_id()).map(move |yes| yes.then_some(f)));
+                return Task::batch(probes).collect().map(move |found| Message::NumKey(found.into_iter().flatten().next(), steps));
+            }
+            keyboard::Key::Named(n @ (Named::ArrowLeft | Named::ArrowRight)) => {
                 let step = if shift { 0.1 } else { 1.0 };
-                let (dx, dy) = match n {
-                    Named::ArrowLeft => (-step, 0.0),
-                    Named::ArrowRight => (step, 0.0),
-                    Named::ArrowUp => (0.0, -step),
-                    _ => (0.0, step),
-                };
-                self.ed.nudge(dx, dy);
+                let dx = if n == Named::ArrowLeft { -step } else { step };
+                self.ed.nudge(dx, 0.0);
                 return Task::none();
             }
             _ => return Task::none(),
@@ -725,6 +859,8 @@ impl App {
         let mut layers: Vec<Element<'_, Message>> = vec![body.into()];
         if let Some(m) = self.menu {
             layers.push(mouse_area(container(text("")).width(Length::Fill).height(Length::Fill)).on_press(Message::Menu(None)).into());
+            // The bar again above the click catcher, so hovering another title switches menus.
+            layers.push(menu::bar(self));
             layers.push(menu::dropdown(self, m));
         }
         if let Some(dialog) = self.dialog() {
@@ -773,14 +909,14 @@ impl App {
 
 fn pick_image(title: &str, target: ImageTarget) -> Task<Message> {
     let dialog = rfd::AsyncFileDialog::new().set_title(title).add_filter("Images", &IMAGE_TYPES);
-    Task::perform(async move { dialog.pick_file().await.map(|f| f.path().to_owned()) }, move |p| Message::ImagePicked(p, target))
+    crate::dialogs::pick_file(dialog, move |p| Message::ImagePicked(p, target))
 }
 
 fn ask_save_path(name: &str, after: After) -> Task<Message> {
     let file = if name.ends_with(rlabels_model::file::EXTENSION) { name.to_owned() } else { format!("{name}.{}", rlabels_model::file::EXTENSION) };
     let dialog =
         rfd::AsyncFileDialog::new().set_title("Save label").add_filter("rlabels label", &[rlabels_model::file::EXTENSION]).set_file_name(file);
-    Task::perform(async move { dialog.save_file().await.map(|f| f.path().to_owned()) }, move |p| Message::SaveTo(p, after.clone()))
+    crate::dialogs::save_file(dialog, move |p| Message::SaveTo(p, after.clone()))
 }
 
 /// The panels' background.

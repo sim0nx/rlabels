@@ -305,7 +305,7 @@ pub fn dialog(app: &App) -> Option<Element<'_, Message>> {
     if let Some(n) = records {
         col = col.push(text(format!("Data table: {n} row(s), one label each")).size(13));
     }
-    col = col.push(number("Copies", f64::from(d.copies), app.drafts.get(&Num::Copies), "", |s| Message::Number(Num::Copies, s)));
+    col = col.push(number("Copies", f64::from(d.copies), app.drafts.get(&Num::Copies), "", Num::Copies));
     if records.is_some() {
         col = col.push(
             checkbox(d.collate)

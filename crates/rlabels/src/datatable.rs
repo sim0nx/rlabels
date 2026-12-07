@@ -55,7 +55,7 @@ pub fn update(app: &mut App, message: Message) -> Task<Message> {
     match message {
         Message::LoadData => {
             let dialog = rfd::AsyncFileDialog::new().set_title("Load data").add_filter("CSV / TSV", &["csv", "tsv", "txt"]);
-            return Task::perform(async move { dialog.pick_file().await.map(|f| f.path().to_owned()) }, Message::DataPicked);
+            return crate::dialogs::pick_file(dialog, Message::DataPicked);
         }
         Message::DataPicked(Some(path)) => {
             let source = rlabels_merge::relative_source(app.ed.path.as_deref(), &path);

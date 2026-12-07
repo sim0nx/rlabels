@@ -3,8 +3,8 @@
 
 use crate::Message;
 use crate::icons::Icon;
-use iced::widget::{button, column, container, pick_list, row, rule, svg, text, text_input, tooltip};
-use iced::{Background, Border, Color, Element, Length, Shadow, Theme};
+use iced::widget::{button, column, container, mouse_area, pick_list, row, rule, svg, text, text_input, tooltip};
+use iced::{Background, Border, Color, Element, Length, Shadow, Theme, mouse};
 use std::fmt;
 
 pub const ACCENT: Color = Color::from_rgb(0.12, 0.47, 0.88);
@@ -113,17 +113,31 @@ pub fn field<'a>(label: &str, control: impl Into<Element<'a, Message>>) -> Eleme
     row![text(label.to_owned()).size(13).color(Color::from_rgb(0.3, 0.3, 0.3)), control.into()].spacing(6).align_y(iced::Center).into()
 }
 
-/// A number field: shows `draft` while the user types, else `value`.
-pub fn number<'a>(label: &str, value: f64, draft: Option<&String>, unit: &str, on_input: impl Fn(String) -> Message + 'a) -> Element<'a, Message> {
+/// A number field: shows `draft` while the user types, else `value`. Dragging the label
+/// sideways, the mouse wheel over the field and Up/Down while it has focus change the value in
+/// steps (Shift: ten steps, Ctrl/Alt: a tenth).
+pub fn number<'a>(label: &str, value: f64, draft: Option<&String>, unit: &str, key: crate::Num) -> Element<'a, Message> {
     let shown = draft.cloned().unwrap_or_else(|| if value.fract() == 0.0 && unit.is_empty() { format!("{value:.0}") } else { format!("{value:.1}") });
-    let input = text_input("", &shown).on_input(on_input).size(13).padding([2, 8]).width(70).style(|theme, status| {
-        let mut s = text_input::default(theme, status);
-        s.border.radius = 12.0.into();
-        s.background = Background::Color(Color::from_rgb(0.92, 0.92, 0.92));
-        s.border.color = Color::TRANSPARENT;
-        s
+    let input = text_input("", &shown).id(key.widget_id()).on_input(move |s| Message::Number(key, s)).size(13).padding([2, 8]).width(70).style(
+        |theme, status| {
+            let mut s = text_input::default(theme, status);
+            s.border.radius = 12.0.into();
+            s.background = Background::Color(Color::from_rgb(0.92, 0.92, 0.92));
+            s.border.color = Color::TRANSPARENT;
+            s
+        },
+    );
+    let input = mouse_area(input).on_scroll(move |d| {
+        let lines = match d {
+            mouse::ScrollDelta::Lines { y, .. } => y,
+            mouse::ScrollDelta::Pixels { y, .. } => y / 40.0,
+        };
+        Message::NumWheel(key, lines)
     });
-    field(label, row![input, text(unit.to_owned()).size(13)].spacing(4).align_y(iced::Center))
+    let name = mouse_area(text(label.to_owned()).size(13).color(Color::from_rgb(0.3, 0.3, 0.3)))
+        .on_press(Message::ScrubStart(key))
+        .interaction(mouse::Interaction::ResizingHorizontally);
+    row![name, input, text(unit.to_owned()).size(13)].spacing(6).align_y(iced::Center).into()
 }
 
 /// A choice in a drop-down list: the value and its label.

@@ -7,7 +7,7 @@ use iced::widget::canvas::{self, Action, Event, Frame, Geometry, Path, Program, 
 use iced::widget::image::Handle as ImageHandle;
 use iced::{Color, Element, Length, Point, Rectangle, Renderer, Size, Theme, Vector, keyboard};
 use rlabels_editor::{Tool, to_label, to_local};
-use rlabels_model::{Document, Object, ObjectId, ObjectKind, Orientation};
+use rlabels_model::{Document, Object, ObjectId, ObjectKind, Orientation, TextObject};
 use rlabels_render::RenderOptions;
 
 const RULER: f64 = 22.0;
@@ -618,22 +618,39 @@ fn create(app: &mut App, tool: Tool, start: (f64, f64), end: (f64, f64)) {
         app.ed.tool = Tool::Select;
         return;
     }
-    let Some(kind) = tool.new_kind() else { return };
+    let Some(mut kind) = tool.new_kind() else { return };
     let band = app.ed.doc.profile.media.printable_width_mm();
-    let default = match tool {
-        Tool::Text => (20.0, (band * 0.6).max(3.0)),
-        Tool::Line => (15.0, 0.0),
-        Tool::Barcode => ((band * 0.8).max(5.0), (band * 0.8).max(5.0)),
-        _ => (10.0, (band * 0.5).max(2.0)),
-    };
     let (dx, dy) = (end.0 - start.0, end.1 - start.1);
     let frame = if tool == Tool::Line && (dx.abs() > 0.2 || dy.abs() > 0.2) {
         (start.0, start.1, dx, dy)
     } else if dx.abs() > 0.5 && dy.abs() > 0.5 {
         (start.0.min(end.0), start.1.min(end.1), dx.abs(), dy.abs())
     } else {
-        (start.0, start.1, default.0, default.1)
+        let (w, h) = match &mut kind {
+            ObjectKind::Text(t) => text_frame(app, t, band),
+            ObjectKind::Line(_) => (15.0, 0.0),
+            ObjectKind::Barcode(_) => ((band * 0.8).max(5.0), (band * 0.8).max(5.0)),
+            _ => (10.0, (band * 0.5).max(2.0)),
+        };
+        (start.0, start.1, w, h)
     };
     app.ed.add_object(kind, frame);
     app.ed.tool = Tool::Select;
+}
+
+/// A new text object's frame for a single click: just around its text, with the font made
+/// smaller when it would not fit across the printable band.
+fn text_frame(app: &App, t: &mut TextObject, band: f64) -> (f64, f64) {
+    const PAD: f64 = 0.4;
+    let vertical = app.ed.doc.profile.orientation == Orientation::Vertical;
+    let mut r = app.renderer.borrow_mut();
+    let (w, h) = r.measure_text(t, &rlabels_render::no_values);
+    let across = if vertical { w } else { h } + 2.0 * PAD;
+    let room = (band * 0.8).max(1.0);
+    if across > room {
+        // Half-point steps, so the inspector shows a tidy size.
+        t.font.size_pt = ((t.font.size_pt * room / across) * 2.0).floor().max(2.0) / 2.0;
+    }
+    let (w, h) = r.measure_text(t, &rlabels_render::no_values);
+    (w + 2.0 * PAD, h + 2.0 * PAD)
 }

@@ -3,7 +3,7 @@
 use crate::settings::SettingsMsg;
 use crate::widgets::{INK, LINE, WEAK, icon_button, primary_button};
 use crate::{App, Message, icons, printing::PrinterMsg};
-use iced::widget::{Space, button, column, container, row, rule, space, text};
+use iced::widget::{Space, button, column, container, mouse_area, row, rule, space, text};
 use iced::{Background, Border, Color, Element, Length, Padding, Shadow, Theme};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,7 +37,8 @@ pub fn bar(app: &App) -> Element<'_, Message> {
     for (m, title, w) in TITLES {
         let open = app.menu == Some(m);
         let next = if open { None } else { Some(m) };
-        r = r.push(button(text(title).size(13).center()).width(w).padding([4, 0]).style(flat(open)).on_press(Message::Menu(next)));
+        let title = button(text(title).size(13).center()).width(w).padding([4, 0]).style(flat(open)).on_press(Message::Menu(next));
+        r = r.push(mouse_area(title).on_enter(Message::MenuHover(m)));
     }
     container(r).width(Length::Fill).style(crate::panel).into()
 }

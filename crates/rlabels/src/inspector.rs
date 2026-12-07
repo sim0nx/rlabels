@@ -5,7 +5,7 @@ use crate::widgets::{ERROR, field, heading, icon_button, icon_text_button, numbe
 use crate::{App, Message, Num, ObjEdit, ProfileEdit, icons, variables};
 use iced::widget::{Column, checkbox, column, container, row, rule, text, text_editor, text_input};
 use iced::{Element, Length};
-use rlabels_editor::{Align, TapeAlign};
+use rlabels_editor::{Align, Anchor};
 use rlabels_model::{
     BarcodeObject, CutMode, Fit, HAlign, ImageObject, LengthMode, Monochrome, Object, ObjectKind, Orientation, ShapeStyle, Stroke, Symbology,
     TextObject, VAlign,
@@ -26,7 +26,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 }
 
 fn num<'a>(app: &'a App, label: &str, key: Num, value: f64, unit: &str) -> Element<'a, Message> {
-    number(label, value, app.drafts.get(&key), unit, move |s| Message::Number(key, s))
+    number(label, value, app.drafts.get(&key), unit, key)
 }
 
 fn check<'a>(label: &str, on: bool, f: fn(bool) -> ObjEdit) -> Element<'a, Message> {
@@ -80,32 +80,40 @@ fn profile(app: &App) -> Element<'_, Message> {
     .into()
 }
 
+/// Where the selection sits in the print area: one axis (left, centre, right, top, middle,
+/// bottom), a corner or the centre; and "fill the tape".
 fn tape_row(app: &App) -> Element<'_, Message> {
+    use Anchor::{Center, End, Start};
     let vertical = app.ed.doc.profile.orientation == Orientation::Vertical;
-    let buttons = if vertical {
-        [
-            (TapeAlign::Start, icons::ALIGN_LEFT, "Left edge of the printable band"),
-            (TapeAlign::Center, icons::ALIGN_HCENTER, "Centre of the tape"),
-            (TapeAlign::End, icons::ALIGN_RIGHT, "Right edge of the printable band"),
-        ]
-    } else {
-        [
-            (TapeAlign::Start, icons::ALIGN_TOP, "Top edge of the printable band"),
-            (TapeAlign::Center, icons::ALIGN_VCENTER, "Middle of the tape"),
-            (TapeAlign::End, icons::ALIGN_BOTTOM, "Bottom edge of the printable band"),
-        ]
-    };
-    let mut r = row![text("On the tape").size(13)].spacing(2).align_y(iced::Center);
-    for (how, icon, tip) in buttons {
-        r = r.push(icon_button(icon, tip, Some(Message::TapeAlign(Some(how)))));
+    let place = |(x, y): (Option<Anchor>, Option<Anchor>), icon, tip| icon_button(icon, tip, Some(Message::Place(x, y)));
+    let mut axes = row![text("Position").size(13)].spacing(2).align_y(iced::Center);
+    for (at, icon, tip) in [
+        ((Some(Start), None), icons::ALIGN_LEFT, "Left of the print area"),
+        ((Some(Center), None), icons::ALIGN_HCENTER, "Centre horizontally"),
+        ((Some(End), None), icons::ALIGN_RIGHT, "Right of the print area"),
+        ((None, Some(Start)), icons::ALIGN_TOP, "Top of the print area"),
+        ((None, Some(Center)), icons::ALIGN_VCENTER, "Centre vertically"),
+        ((None, Some(End)), icons::ALIGN_BOTTOM, "Bottom of the print area"),
+    ] {
+        axes = axes.push(place(at, icon, tip));
+    }
+    let mut corners = row![].spacing(2).align_y(iced::Center);
+    for (at, icon, tip) in [
+        ((Some(Start), Some(Start)), icons::PLACE_TOP_LEFT, "Top left corner of the print area"),
+        ((Some(End), Some(Start)), icons::PLACE_TOP_RIGHT, "Top right corner of the print area"),
+        ((Some(Start), Some(End)), icons::PLACE_BOTTOM_LEFT, "Bottom left corner of the print area"),
+        ((Some(End), Some(End)), icons::PLACE_BOTTOM_RIGHT, "Bottom right corner of the print area"),
+        ((Some(Center), Some(Center)), icons::PLACE_CENTER, "Centre of the print area"),
+    ] {
+        corners = corners.push(place(at, icon, tip));
     }
     let (icon, tip) = if vertical {
         (icons::FILL_WIDTH, "Fill the tape width (printable band)")
     } else {
         (icons::FILL_HEIGHT, "Fill the tape height (printable band)")
     };
-    r = r.push(container(rule::vertical(1)).height(18).padding([0, 4]));
-    r.push(icon_button(icon, tip, Some(Message::TapeAlign(None)))).into()
+    corners = corners.push(container(rule::vertical(1)).height(18).padding([0, 4])).push(icon_button(icon, tip, Some(Message::FillTape)));
+    column![axes, corners].spacing(2).into()
 }
 
 fn outside_note(app: &App) -> Option<Element<'_, Message>> {
@@ -308,7 +316,60 @@ impl App {
     pub fn number(&mut self, field: Num, value: String) {
         let parsed = value.trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite());
         self.drafts.insert(field, value);
-        let Some(v) = parsed else { return };
+        if let Some(v) = parsed {
+            self.set_number(field, v);
+        }
+    }
+
+    /// Changes `field` by `steps` of its step, scaled by the held modifiers, and snaps the result
+    /// to that step.
+    pub fn step_number(&mut self, field: Num, steps: f64) {
+        let Some(current) = self.number_value(field) else { return };
+        let step = field.step(self.modifiers);
+        let v = ((current + steps * step) / step).round() * step;
+        self.drafts.remove(&field);
+        self.set_number(field, v);
+    }
+
+    /// The value a number field shows.
+    fn number_value(&self, field: Num) -> Option<f64> {
+        let p = &self.ed.doc.profile;
+        let o = self.ed.single();
+        let text = o.and_then(|o| if let ObjectKind::Text(t) = &o.kind { Some(t) } else { None });
+        let shape = o.and_then(|o| if let ObjectKind::Box(s) | ObjectKind::Ellipse(s) = &o.kind { Some(s) } else { None });
+        Some(match field {
+            Num::X => o?.x,
+            Num::Y => o?.y,
+            Num::W => o?.w,
+            Num::H => o?.h,
+            Num::Rotation => o?.rotation,
+            Num::FontSize => text?.font.size_pt,
+            Num::LineSpacing => text?.line_spacing,
+            Num::MinLength => match p.length {
+                LengthMode::Auto { min_mm } => min_mm,
+                LengthMode::Fixed { .. } => return None,
+            },
+            Num::FixedLength => match p.length {
+                LengthMode::Fixed { length_mm } => length_mm,
+                LengthMode::Auto { .. } => return None,
+            },
+            Num::Leading => p.leading_mm,
+            Num::Trailing => p.trailing_mm,
+            Num::LineWidth => match &o?.kind {
+                ObjectKind::Line(l) => l.stroke.width_mm,
+                _ => return None,
+            },
+            Num::OutlineWidth => shape?.stroke?.width_mm,
+            Num::Radius => shape?.corner_radius_mm,
+            Num::Threshold => match &o?.kind {
+                ObjectKind::Image(ImageObject { monochrome: Monochrome::Threshold { level }, .. }) => f64::from(*level),
+                _ => return None,
+            },
+            Num::Copies => f64::from(self.printer.dialog.as_ref()?.copies),
+        })
+    }
+
+    fn set_number(&mut self, field: Num, v: f64) {
         match field {
             Num::X => self.edit_selected("x", |o| o.x = v),
             Num::Y => self.edit_selected("y", |o| o.y = v),

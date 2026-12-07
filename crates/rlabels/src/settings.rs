@@ -86,16 +86,12 @@ pub fn update(app: &mut App, msg: SettingsMsg) -> Task<Message> {
                 .set_title("Export presets")
                 .add_filter("rlabels presets", &[PRESET_EXTENSION])
                 .set_file_name(format!("{file}.{PRESET_EXTENSION}"));
-            return Task::perform(async move { dialog.save_file().await.map(|f| f.path().to_owned()) }, move |p| {
-                Message::Settings(SettingsMsg::ExportTo(p, presets.clone()))
-            });
+            return crate::dialogs::save_file(dialog, move |p| Message::Settings(SettingsMsg::ExportTo(p, presets.clone())));
         }
         SettingsMsg::ExportTo(Some(path), presets) => export(app, &path, &presets),
         SettingsMsg::Import => {
             let dialog = rfd::AsyncFileDialog::new().set_title("Import presets").add_filter("rlabels presets", &[PRESET_EXTENSION, "json"]);
-            return Task::perform(async move { dialog.pick_file().await.map(|f| f.path().to_owned()) }, |p| {
-                Message::Settings(SettingsMsg::ImportFrom(p))
-            });
+            return crate::dialogs::pick_file(dialog, |p| Message::Settings(SettingsMsg::ImportFrom(p)));
         }
         SettingsMsg::ImportFrom(Some(path)) => import(app, &path),
         SettingsMsg::Resolve(how) => {

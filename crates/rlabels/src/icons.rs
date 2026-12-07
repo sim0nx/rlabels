@@ -61,6 +61,11 @@ icons! {
     ALIGN_TOP = "lucide/align-start-horizontal.svg";
     ALIGN_VCENTER = "lucide/align-center-horizontal.svg";
     ALIGN_BOTTOM = "lucide/align-end-horizontal.svg";
+    PLACE_TOP_LEFT = "place-top-left.svg";
+    PLACE_TOP_RIGHT = "place-top-right.svg";
+    PLACE_BOTTOM_LEFT = "place-bottom-left.svg";
+    PLACE_BOTTOM_RIGHT = "place-bottom-right.svg";
+    PLACE_CENTER = "place-center.svg";
     UP = "lucide/chevron-up.svg";
     DOWN = "lucide/chevron-down.svg";
     FILL_WIDTH = "fill-width.svg";
