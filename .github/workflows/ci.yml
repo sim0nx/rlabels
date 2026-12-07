@@ -6,6 +6,11 @@ on:
   pull_request:
   # The release workflow runs these checks before it packages a tag.
   workflow_call:
+    inputs:
+      release:
+        description: Security advisories fail the run (they only warn on pushes and PRs).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,11 +34,17 @@ jobs:
       - run: cargo test --workspace --locked
 
   deny:
-    name: cargo-deny (licences, sources, advisories)
+    name: cargo-deny ${{ matrix.checks }}
     runs-on: ubuntu-latest
+    # A new advisory can appear without any change here: on pushes and PRs it only warns (the job
+    # shows red, the run stays green); a release tag needs it to pass.
+    continue-on-error: ${{ matrix.checks == 'advisories' && !inputs.release }}
+    strategy:
+      fail-fast: false
+      matrix:
+        checks: [advisories, bans licenses sources]
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
-          command: check
-
+          command: check ${{ matrix.checks }}

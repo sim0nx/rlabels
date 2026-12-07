@@ -36,6 +36,8 @@ jobs:
 
   ci:
     uses: ./.github/workflows/ci.yml
+    with:
+      release: true
 
   deb:
     name: .deb (built on Debian 13)

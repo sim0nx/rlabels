@@ -1,7 +1,10 @@
 # Git hooks for prek (https://github.com/j178/prek). Uses prek's built-in hooks (`repo: builtin`,
 # prek >= 0.2.18): nothing is cloned or downloaded. Not readable by upstream pre-commit.
-#   prek install        # once per clone
+# Commits get fmt + clippy; pushes also run the tests and cargo-deny like CI (needs cargo-deny).
+#   prek install        # once per clone (installs the pre-commit and pre-push hooks)
 #   prek run --all-files
+#   prek run --all-files --hook-stage pre-push
+default_install_hook_types: [pre-commit, pre-push]
 repos:
   - repo: builtin
     hooks:
@@ -28,3 +31,25 @@ repos:
         language: system
         types: [rust]
         pass_filenames: false
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test --workspace --locked
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: cargo-deny
+        name: cargo deny (bans, licences, sources)
+        entry: cargo deny check bans licenses sources
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: cargo-deny-advisories
+        name: cargo deny advisories (warns only, like CI on push)
+        entry: sh -c 'cargo deny check advisories || echo "WARNING - security advisories above, a release tag fails until they are fixed"'
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [pre-push]
