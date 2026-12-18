@@ -3271,7 +3271,7 @@ dependencies = [
 
 [[package]]
 name = "rlabels"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3293,7 +3293,7 @@ dependencies = [
 
 [[package]]
 name = "rlabels-barcode"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rlabels-model",
  "rxing",
@@ -3302,14 +3302,14 @@ dependencies = [
 
 [[package]]
 name = "rlabels-editor"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rlabels-model",
 ]
 
 [[package]]
 name = "rlabels-merge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "csv",
@@ -3320,7 +3320,7 @@ dependencies = [
 
 [[package]]
 name = "rlabels-model"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -3330,7 +3330,7 @@ dependencies = [
 
 [[package]]
 name = "rlabels-printer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "log",
@@ -3344,7 +3344,7 @@ dependencies = [
 
 [[package]]
 name = "rlabels-profiles"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ptouch-core",
  "rlabels-model",
@@ -3355,7 +3355,7 @@ dependencies = [
 
 [[package]]
 name = "rlabels-render"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cosmic-text 0.19.0",
  "image",

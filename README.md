@@ -46,7 +46,7 @@ Download `rlabels_X.Y.Z-1_amd64.deb` from the [releases](https://github.com/sim0
 and install it:
 
 ```sh
-sudo apt install ./rlabels_0.1.0-1_amd64.deb
+sudo apt install ./rlabels_0.1.1-1_amd64.deb
 ```
 
 This installs the designer (with a menu entry and the `.rlabel` file type), the `rlabels` command
