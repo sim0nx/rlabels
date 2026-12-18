@@ -10,7 +10,8 @@ use std::sync::Arc;
 pub(crate) struct ImageCache {
     raster: Cache<Arc<Pixmap>>,
     svg: Cache<Arc<usvg::Tree>>,
-    fontdb: Option<Arc<usvg::fontdb::Database>>,
+    /// System fonts for text in SVGs, loaded the first time an SVG needs one.
+    fonts: Option<usvg::FontdbResolver>,
 }
 
 fn is_svg(key: &str, bytes: &[u8]) -> bool {
@@ -46,16 +47,10 @@ impl ImageCache {
         if let Some(t) = self.svg.get(&k) {
             return Ok(t.clone());
         }
-        let fontdb = self
-            .fontdb
-            .get_or_insert_with(|| {
-                let mut db = usvg::fontdb::Database::new();
-                db.load_system_fonts();
-                Arc::new(db)
-            })
-            .clone();
-        let opt = usvg::Options { fontdb, ..usvg::Options::default() };
-        let tree = usvg::Tree::from_data(&asset.bytes, &opt).map_err(|e| format!("cannot read SVG {}: {e}", asset.file_name))?;
+        let fonts = self.fonts.get_or_insert_with(usvg::FontdbResolver::system);
+        let resolvers = usvg::Resolvers { font: fonts, ..usvg::Resolvers::default() };
+        let tree = usvg::Tree::from_data(&asset.bytes, &usvg::Options::default(), &resolvers)
+            .map_err(|e| format!("cannot read SVG {}: {e}", asset.file_name))?;
         let tree = Arc::new(tree);
         self.svg.insert(k, tree.clone());
         Ok(tree)

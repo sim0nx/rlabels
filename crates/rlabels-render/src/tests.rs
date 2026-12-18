@@ -123,3 +123,21 @@ fn images_dither_for_print() {
     let png = r.render(&d, &no_values, RenderOptions::preview(100.0)).to_png().expect("png");
     assert!(png.starts_with(b"\x89PNG"));
 }
+
+#[test]
+fn svg_images_render_shapes_and_text() {
+    let svg = |body: &str| format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">{body}</svg>"#);
+    let ink = |body: String| {
+        let mut d = doc_with(vec![]);
+        let key = d.add_asset("test.svg", body.into_bytes());
+        let id = d.alloc_id();
+        let img = ImageObject { asset: key, fit: Fit::Contain, monochrome: Monochrome::Threshold { level: 128 } };
+        d.objects.push(Object::new(id, 1.0, 1.0, 20.0, 8.0, ObjectKind::Image(img)));
+        let (bmp, warnings) = print_bitmap(&mut Renderer::new(), &d, &no_values);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        bmp.ink()
+    };
+    assert!(ink(svg(r#"<rect x="5" y="5" width="30" height="10"/>"#)) > 0);
+    // Text needs a system font (the font resolver), so this fails when fonts are not wired up.
+    assert!(ink(svg(r#"<text x="2" y="16" font-family="sans-serif" font-size="16">Ab</text>"#)) > 0);
+}

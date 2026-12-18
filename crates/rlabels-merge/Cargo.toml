@@ -4,7 +4,6 @@ description = "Merge data (CSV/TSV), variables and label sequences for rlabels"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
