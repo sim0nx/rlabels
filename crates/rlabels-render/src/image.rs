@@ -23,6 +23,48 @@ fn is_svg(key: &str, bytes: &[u8]) -> bool {
     head.starts_with("<svg") || (head.starts_with("<?xml") && head.contains("<svg"))
 }
 
+/// The system fonts for SVG text. fontdb's generic families default to Arial, Times New Roman and
+/// Courier New; where those are not installed (most Linux systems) SVG text in `sans-serif` etc.
+/// would not render at all, so the generic families move to a common installed font.
+fn svg_fonts() -> usvg::fontdb::Database {
+    use usvg::fontdb::{Database, Family};
+    let mut db = Database::new();
+    db.load_system_fonts();
+    let has = |db: &Database, name: &str| db.faces().any(|f| f.families.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)));
+    let pick = |db: &Database, current: &str, wanted: &[&str]| -> Option<String> {
+        if has(db, current) {
+            return None;
+        }
+        wanted
+            .iter()
+            .find(|n| has(db, n))
+            .map(|n| (*n).to_owned())
+            .or_else(|| db.faces().next().and_then(|f| f.families.first().map(|(n, _)| n.clone())))
+    };
+    const SANS: &[&str] = &["DejaVu Sans", "Liberation Sans", "Noto Sans", "Arial", "Helvetica"];
+    let sans = pick(&db, db.family_name(&Family::SansSerif), SANS);
+    let serif = pick(&db, db.family_name(&Family::Serif), &["DejaVu Serif", "Liberation Serif", "Noto Serif", "Times New Roman"]);
+    let mono = pick(&db, db.family_name(&Family::Monospace), &["DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono", "Courier New"]);
+    let cursive = pick(&db, db.family_name(&Family::Cursive), SANS);
+    let fantasy = pick(&db, db.family_name(&Family::Fantasy), SANS);
+    if let Some(n) = sans {
+        db.set_sans_serif_family(n);
+    }
+    if let Some(n) = serif {
+        db.set_serif_family(n);
+    }
+    if let Some(n) = mono {
+        db.set_monospace_family(n);
+    }
+    if let Some(n) = cursive {
+        db.set_cursive_family(n);
+    }
+    if let Some(n) = fantasy {
+        db.set_fantasy_family(n);
+    }
+    db
+}
+
 impl ImageCache {
     fn raster(&mut self, key: &str, asset: &Asset) -> Result<Arc<Pixmap>, String> {
         let k = cache_key(key, &asset.bytes);
@@ -47,7 +89,7 @@ impl ImageCache {
         if let Some(t) = self.svg.get(&k) {
             return Ok(t.clone());
         }
-        let fonts = self.fonts.get_or_insert_with(usvg::FontdbResolver::system);
+        let fonts = self.fonts.get_or_insert_with(|| usvg::FontdbResolver::new(svg_fonts));
         let resolvers = usvg::Resolvers { font: fonts, ..usvg::Resolvers::default() };
         let tree = usvg::Tree::from_data(&asset.bytes, &usvg::Options::default(), &resolvers)
             .map_err(|e| format!("cannot read SVG {}: {e}", asset.file_name))?;
